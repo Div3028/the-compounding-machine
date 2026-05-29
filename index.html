@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Compounding Machine — Interactive Explorer</title>
+<style>
+  :root{
+    --bg:#06121a;--panel:#0e1f2b;--ink:#eaf6ff;--muted:#7fa0b3;
+    --green:#22d39a;--blue:#3aa0ff;--gold:#ffd166;--line:#1b3340;
+    --font:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1100px 600px at 80% -5%,#103044,#06121a 55%);
+    color:var(--ink);font-family:var(--font);min-height:100vh}
+  .wrap{max-width:1140px;margin:0 auto;padding:32px 22px 60px}
+  .kicker{letter-spacing:.28em;text-transform:uppercase;font-size:12px;color:var(--green);font-weight:700}
+  h1{font-size:clamp(28px,4.4vw,46px);line-height:1.04;margin:6px 0 8px;font-weight:800}
+  h1 span{color:var(--green)}
+  .sub{color:var(--muted);max-width:620px;font-size:15.5px}
+  .grid{display:grid;grid-template-columns:320px 1fr;gap:22px;margin-top:26px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .controls{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .ctl{margin-bottom:20px}
+  .ctl:last-child{margin-bottom:0}
+  .ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;color:var(--muted);margin-bottom:8px}
+  .ctl .val{color:var(--ink);font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;
+    background:linear-gradient(90deg,var(--green),var(--blue));outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:#fff;border:3px solid var(--green);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--green);cursor:pointer}
+  .right{display:flex;flex-direction:column;gap:18px}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:520px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .card small{color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+  .card .num{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .card.bal .num{color:var(--green)} .card.con .num{color:var(--blue)} .card.int .num{color:var(--gold)}
+  .chartcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .legendrow{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:10px}
+  .legendrow span{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+  canvas{width:100%;height:auto;display:block}
+  .note{color:var(--muted);font-size:12.5px;margin-top:6px}
+  .tip{position:fixed;pointer-events:none;background:#04222f;border:1px solid var(--green);
+    border-radius:9px;padding:8px 11px;font-size:12.5px;opacity:0;transition:opacity .12s;z-index:9;
+    box-shadow:0 6px 20px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+  footer{margin-top:26px;color:var(--muted);font-size:12.5px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">Interactive Explorer · Personal Finance</div>
+  <h1>The <span>Compounding</span> Machine</h1>
+  <p class="sub">Drag the sliders and watch how a steady habit turns into a fortune. The gold band is pure compound interest — money your money earned on its own.</p>
+
+  <div class="grid">
+    <div class="controls">
+      <div class="ctl">
+        <label>Starting amount <span class="val" id="v-init">$1,000</span></label>
+        <input id="s-init" type="range" min="0" max="50000" step="500" value="1000">
+      </div>
+      <div class="ctl">
+        <label>Monthly contribution <span class="val" id="v-mon">$300</span></label>
+        <input id="s-mon" type="range" min="0" max="3000" step="25" value="300">
+      </div>
+      <div class="ctl">
+        <label>Annual return <span class="val" id="v-rate">7.0%</span></label>
+        <input id="s-rate" type="range" min="0" max="15" step="0.1" value="7">
+      </div>
+      <div class="ctl">
+        <label>Time horizon <span class="val" id="v-yrs">30 yrs</span></label>
+        <input id="s-yrs" type="range" min="1" max="50" step="1" value="30">
+      </div>
+      <div class="note">Compounded monthly. Returns are an assumption, not a guarantee — markets vary year to year.</div>
+    </div>
+
+    <div class="right">
+      <div class="cards">
+        <div class="card con"><small>You put in</small><div class="num" id="o-con">—</div></div>
+        <div class="card int"><small>Interest earned</small><div class="num" id="o-int">—</div></div>
+        <div class="card bal"><small>Final balance</small><div class="num" id="o-bal">—</div></div>
+      </div>
+      <div class="chartcard">
+        <div class="legendrow">
+          <span><i class="dot" style="background:#3aa0ff"></i>Contributions</span>
+          <span><i class="dot" style="background:#ffd166"></i>Compound interest</span>
+          <span id="cross" style="margin-left:auto;color:#eaf6ff"></span>
+        </div>
+        <canvas id="chart" width="760" height="380"></canvas>
+        <div class="note" id="ratio"></div>
+      </div>
+    </div>
+  </div>
+  <footer>Built as an interactive single-page infographic · figures are illustrative</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const S={init:$('s-init'),mon:$('s-mon'),rate:$('s-rate'),yrs:$('s-yrs')};
+const fmt=n=>'$'+Math.round(n).toLocaleString('en-US');
+const fmtK=n=>n>=1e6?'$'+(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e3?'$'+Math.round(n/1e3)+'k':'$'+Math.round(n);
+const cv=$('chart'),ctx=cv.getContext('2d');
+let series=[]; // {yr, contrib, balance}
+
+function compute(){
+  const P=+S.init.value, m=+S.mon.value, r=+S.rate.value/100, Y=+S.yrs.value;
+  const i=r/12; let bal=P, contrib=P; series=[{yr:0,contrib:P,balance:P}];
+  for(let mth=1;mth<=Y*12;mth++){
+    bal=bal*(1+i)+m; contrib+=m;
+    if(mth%12===0) series.push({yr:mth/12,contrib,balance:bal});
+  }
+  const last=series[series.length-1];
+  $('v-init').textContent=fmt(P);
+  $('v-mon').textContent=fmt(m);
+  $('v-rate').textContent=(+S.rate.value).toFixed(1)+'%';
+  $('v-yrs').textContent=Y+' yrs';
+  $('o-con').textContent=fmt(last.contrib);
+  $('o-int').textContent=fmt(last.balance-last.contrib);
+  $('o-bal').textContent=fmt(last.balance);
+  const intPct=last.balance>0?Math.round((last.balance-last.contrib)/last.balance*100):0;
+  $('ratio').textContent=`At year ${Y}, ${intPct}% of your balance is growth you never deposited.`;
+  draw();
+}
+
+// responsive canvas
+function fit(){const w=cv.parentElement.clientWidth-0;cv.width=w*2;cv.height=380*2;cv.style.height='380px';ctx.setTransform(2,0,0,2,0,0);}
+let pad={l:54,r:14,t:14,b:28};
+function draw(){
+  const W=cv.width/2,H=cv.height/2;
+  ctx.clearRect(0,0,W,H);
+  const max=series[series.length-1].balance*1.05||1;
+  const x=i=>pad.l+(W-pad.l-pad.r)*(i/(series.length-1));
+  const y=v=>H-pad.b-(H-pad.t-pad.b)*(v/max);
+  // gridlines + y labels
+  ctx.font='11px Segoe UI';ctx.textBaseline='middle';
+  for(let g=0;g<=4;g++){
+    const val=max*g/4, yy=y(val);
+    ctx.strokeStyle='rgba(127,160,179,.18)';ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(W-pad.r,yy);ctx.stroke();
+    ctx.fillStyle='#7fa0b3';ctx.textAlign='right';ctx.fillText(fmtK(val),pad.l-8,yy);
+  }
+  // x labels
+  ctx.textAlign='center';ctx.textBaseline='top';
+  const step=Math.ceil(series.length/8);
+  series.forEach((s,i)=>{if(i%step===0||i===series.length-1){ctx.fillStyle='#7fa0b3';ctx.fillText('Yr '+s.yr,x(i),H-pad.b+6);}});
+  // total balance area (gold = interest portion, blue = contributions)
+  // balance area (gold)
+  ctx.beginPath();ctx.moveTo(x(0),y(0));
+  series.forEach((s,i)=>ctx.lineTo(x(i),y(s.balance)));
+  ctx.lineTo(x(series.length-1),y(0));ctx.closePath();
+  let g1=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  g1.addColorStop(0,'rgba(255,209,102,.55)');g1.addColorStop(1,'rgba(255,209,102,.06)');
+  ctx.fillStyle=g1;ctx.fill();
+  // contributions area (blue) drawn on top
+  ctx.beginPath();ctx.moveTo(x(0),y(0));
+  series.forEach((s,i)=>ctx.lineTo(x(i),y(s.contrib)));
+  ctx.lineTo(x(series.length-1),y(0));ctx.closePath();
+  let g2=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  g2.addColorStop(0,'rgba(58,160,255,.85)');g2.addColorStop(1,'rgba(58,160,255,.18)');
+  ctx.fillStyle=g2;ctx.fill();
+  // balance line
+  ctx.strokeStyle='#22d39a';ctx.lineWidth=2.5;ctx.beginPath();
+  series.forEach((s,i)=>i?ctx.lineTo(x(i),y(s.balance)):ctx.moveTo(x(i),y(s.balance)));ctx.stroke();
+  cv._x=x;cv._y=y;cv._max=max;
+}
+
+// hover tooltip
+const tip=$('tip');
+cv.addEventListener('mousemove',e=>{
+  const rect=cv.getBoundingClientRect();
+  const W=cv.width/2;
+  const px=(e.clientX-rect.left);
+  const frac=Math.min(1,Math.max(0,(px-pad.l)/(W-pad.l-pad.r)));
+  const idx=Math.round(frac*(series.length-1));
+  const s=series[idx];if(!s)return;
+  tip.style.opacity=1;
+  tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-10)+'px';
+  tip.innerHTML=`<b>Year ${s.yr}</b><br>Balance ${fmt(s.balance)}<br>Paid in ${fmt(s.contrib)}<br>Interest ${fmt(s.balance-s.contrib)}`;
+  $('cross').textContent=`Yr ${s.yr}: ${fmt(s.balance)}`;
+  // marker
+  draw();
+  const x=cv._x(idx),y=cv._y(s.balance);
+  ctx.fillStyle='#fff';ctx.strokeStyle='#22d39a';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.beginPath();ctx.moveTo(x,14);ctx.lineTo(x,cv.height/2-28);ctx.stroke();
+});
+cv.addEventListener('mouseleave',()=>{tip.style.opacity=0;$('cross').textContent='';draw();});
+
+Object.values(S).forEach(el=>el.addEventListener('input',compute));
+window.addEventListener('resize',()=>{fit();compute();});
+fit();compute();
+</script>
+</body>
+</html>
